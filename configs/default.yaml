@@ -1,0 +1,65 @@
+# Configuración por defecto de nexus-pay.
+# Todo lo que afecta a los resultados vive aquí para que una ejecución sea reproducible.
+
+model_version: "0.1.0"
+seed: 42
+
+paths:
+  artifacts_dir: artifacts/latest   # paquete del modelo (fuera de Git)
+  reports_dir: reports              # métricas, figuras e informe generado
+  processed_dir: data/processed     # particiones escritas por `nexus-prepare` (fuera de Git)
+
+data:
+  source: synthetic                 # synthetic | csv
+  csv_path: null                    # obligatorio si source = csv
+  label_column: is_fraud
+  time_column: timestamp            # null si el dataset no tiene orden temporal
+  n_rows: 200000                    # sólo para source = synthetic
+  fraud_rate: 0.005                 # sólo para source = synthetic
+
+split:
+  strategy: temporal                # temporal | stratified
+  train_frac: 0.70
+  val_frac: 0.15                    # el resto (0.15) es prueba
+
+features:
+  numeric:
+    - amount
+    - elapsed_seconds
+    - n_tx_24h
+    - avg_amount_30d
+    - distance_from_home_km
+    - hour_of_day
+  categorical:
+    - terminal_type
+    - country
+  log_transform:                    # subconjunto de numeric con cola larga (log1p antes de escalar)
+    - amount
+    - elapsed_seconds
+    - avg_amount_30d
+    - distance_from_home_km
+
+baseline:
+  max_iter: 1000                    # regresión logística con class_weight="balanced"
+
+model:
+  hidden: [64, 32]
+  dropout: 0.2
+  learning_rate: 0.001
+  weight_decay: 0.00001
+  batch_size: 1024
+  max_epochs: 40
+  patience: 5                       # parada temprana sobre PR-AUC de validación
+  pos_weight: auto                  # auto = n_negativos / n_positivos, o un número
+
+threshold:
+  # PLACEHOLDER: el objetivo operacional real debe acordarse con el equipo (plan, sección 11).
+  strategy: min_recall              # min_recall | cost
+  min_recall: 0.80                  # se elige el umbral más alto que cumpla este recall en validación
+  cost_fn: 100.0                    # costo relativo de un fraude no detectado (strategy = cost)
+  cost_fp: 1.0                      # costo relativo de una alerta falsa (strategy = cost)
+
+benchmark:
+  warmup: 100
+  iterations: 1000
+  batch_sizes: [1, 32, 256]

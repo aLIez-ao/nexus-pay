@@ -1,0 +1,75 @@
+Clasificación Lineal: Modela fronteras de decisión directas entre datos utilizando algoritmos como el Perceptrón y la regresión lineal.   
+Aplicación real: Detección automatizada de transacciones bancarias fraudulentas según montos y frecuencias.
+Dificultad: 3/10
+
+Clustering: Agrupa elementos sin etiquetar basándose en distancias y similitudes intrínsecas de los datos mediante modelos de mezcla y K-means.   
+Aplicación real: Agrupamiento de zonas urbanas según patrones de tráfico vehicular para la optimización de semáforos inteligentes.
+Dificultad: 4/10
+
+Clasificación Lineal: Modela fronteras de decisión directas entre datos utilizando algoritmos como el Perceptrón y la regresión lineal para minimizar errores.   
+Aplicación real: Predicción de la probabilidad de aprobación de un crédito automotriz basada en ingresos y edad del solicitante.
+Dificultad: 3/10
+
+---
+
+Aplicación real: Sistemas de conducción autónoma para la clasificación en tiempo real de señales de tránsito y peatones.
+Redes Neuronales: Conecta capas de nodos ajustando pesos mediante propagación hacia atrás para resolver problemas de decisiones múltiples.   
+Captura de pantalla 2026-11-01 165013.png
+Dificultad: 8/10
+
+Aplicación: Sistemas expertos para inferir fallas de red o diagnósticos a partir de síntomas.
+Redes Bayesianas: Representan relaciones de dependencia e independencia condicional mediante un grafo probabilístico directo.   
+Dificultad: 6/10
+
+Aplicación real: Sistemas de recomendación avanzada de contenido multimedia basados en el historial y comportamiento detallado del usuario.
+Redes Neuronales: Conecta capas de nodos ajustando pesos mediante propagación hacia atrás para resolver problemas de decisiones múltiples.   
+Dificultad: 8/10
+
+Propuesta: Estimación de la propensión al endeudamiento.
+Explicación: Análisis del perfil de transacciones y uso de líneas de crédito rotativas para predecir qué usuarios están más cerca de caer en sobreendeudamiento.
+Dificultad: 7/10
+
+Propuesta: Detección de anomalías en facturación fiscal.
+Explicación: Análisis de comprobantes y declaraciones fiscales masivas para identificar discrepancias o patrones de evasión tributaria en empresas.
+Dificultad: 8/10
+
+Propuesta de Proyecto: Motor de Detección de Fraude Financiero en Tiempo Real
+El presente proyecto tiene como objetivo el diseño, desarrollo e implementación de un modelo de Aprendizaje Automático basado en Redes Neuronales para la detección preventiva de transacciones bancarias fraudulentas en tiempo real. La solución analiza variables transaccionales y de comportamiento del usuario para clasificar de forma automatizada cada operación como legítima o sospechosa en milisegundos.
+Dificultad: 8/10
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
