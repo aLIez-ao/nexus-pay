@@ -1,5 +1,5 @@
 # Configuración por defecto de nexus-pay.
-# Todo lo que afecta a los resultados vive aquí para que una ejecución sea reproducible.
+# lo que afecta a los resultados vive aquí para que una ejecución sea reproducible.
 
 model_version: "0.1.0"
 seed: 42
