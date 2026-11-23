@@ -8,6 +8,11 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 
+def _as_float32(values):
+    """Reduce the dense training matrix footprint for wide transaction tables."""
+    return np.asarray(values, dtype=np.float32)
+
+
 def build_preprocessor(
     numeric: list[str], categorical: list[str], log_transform: list[str] | None = None
 ) -> ColumnTransformer:
@@ -19,7 +24,13 @@ def build_preprocessor(
         transformers.append(
             (
                 "num",
-                Pipeline([("imputer", SimpleImputer(strategy="median")), ("scaler", StandardScaler())]),
+                Pipeline(
+                    [
+                        ("imputer", SimpleImputer(strategy="median")),
+                        ("scaler", StandardScaler()),
+                        ("float32", FunctionTransformer(_as_float32, validate=False, feature_names_out="one-to-one")),
+                    ]
+                ),
                 plain_cols,
             )
         )
@@ -32,6 +43,7 @@ def build_preprocessor(
                         ("imputer", SimpleImputer(strategy="median")),
                         ("log1p", FunctionTransformer(np.log1p, feature_names_out="one-to-one")),
                         ("scaler", StandardScaler()),
+                        ("float32", FunctionTransformer(_as_float32, validate=False, feature_names_out="one-to-one")),
                     ]
                 ),
                 log_cols,
@@ -44,7 +56,7 @@ def build_preprocessor(
                 Pipeline(
                     [
                         ("imputer", SimpleImputer(strategy="most_frequent")),
-                        ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+                        ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False, dtype=np.float32)),
                     ]
                 ),
                 categorical,

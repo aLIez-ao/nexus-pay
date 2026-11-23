@@ -1,0 +1,7 @@
+services:
+  model-trainer:
+    command: ["nexus-train", "--config", "/app/configs/ieee_cis.yaml"]
+
+  api:
+    environment:
+      NEXUSPAY_ARTIFACT_DIR: /app/artifacts/ieee_cis

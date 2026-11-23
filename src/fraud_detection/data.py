@@ -75,7 +75,36 @@ def load_dataset(cfg: dict[str, Any]) -> pd.DataFrame:
     if d["source"] == "csv":
         if not d.get("csv_path"):
             raise ValueError("data.csv_path es obligatorio cuando data.source = csv")
-        return pd.read_csv(d["csv_path"])
+        feature_columns = [*cfg["features"]["numeric"], *cfg["features"]["categorical"]]
+        required = set(feature_columns) | {d["label_column"]}
+        if d.get("time_column"):
+            required.add(d["time_column"])
+        transaction_header = list(pd.read_csv(d["csv_path"], nrows=0).columns)
+        identity_path = d.get("identity_csv_path")
+        if identity_path:
+            key = d.get("join_key", "TransactionID")
+            identity_header = list(pd.read_csv(identity_path, nrows=0).columns)
+            if key not in transaction_header or key not in identity_header:
+                raise ValueError(f"La columna de unión {key!r} debe existir en ambas tablas")
+            transaction_names, identity_names = set(transaction_header), set(identity_header)
+            missing = required - transaction_names - identity_names
+            if missing:
+                raise ValueError(f"Faltan columnas requeridas en las tablas CSV: {sorted(missing)}")
+            transaction_usecols = [c for c in transaction_header if c in required or c == key]
+            identity_required = (required - transaction_names) | {key}
+            identity_usecols = [c for c in identity_header if c in identity_required]
+            transactions = pd.read_csv(d["csv_path"], usecols=transaction_usecols)
+            identity = pd.read_csv(identity_path, usecols=identity_usecols)
+            for name, frame in (("transacciones", transactions), ("identidad", identity)):
+                if frame[key].duplicated().any():
+                    raise ValueError(f"La columna de unión {key!r} contiene duplicados en {name}")
+            merged = transactions.merge(identity, on=key, how="left", validate="one_to_one")
+            return merged.drop(columns=[key]) if key not in required else merged
+        missing = required - set(transaction_header)
+        if missing:
+            raise ValueError(f"Faltan columnas requeridas en el CSV: {sorted(missing)}")
+        usecols = [c for c in transaction_header if c in required]
+        return pd.read_csv(d["csv_path"], usecols=usecols)
     raise ValueError(f"data.source desconocido: {d['source']!r}")
 
 
@@ -90,12 +119,37 @@ def validate_frame(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
     missing = [c for c in needed if c not in df.columns]
     if missing:
         raise ValueError(f"Faltan columnas en el dataset: {missing}")
-    if df[label].isna().any():
+    feature_columns = [*cfg["features"]["numeric"], *cfg["features"]["categorical"]]
+    if label in feature_columns:
+        raise ValueError("La etiqueta no puede aparecer entre las características")
+    if len(feature_columns) != len(set(feature_columns)):
+        raise ValueError("Hay columnas repetidas entre las características")
+    df = df.copy()
+    labels = pd.to_numeric(df[label], errors="coerce")
+    if (df[label].notna() & labels.isna()).any():
+        raise ValueError(f"La columna de etiqueta {label!r} contiene valores no numéricos")
+    if labels.isna().any():
         raise ValueError("La columna de etiqueta contiene valores nulos")
-    if not set(df[label].unique()) <= {0, 1}:
+    if not set(labels.unique()) <= {0, 1}:
         raise ValueError("La etiqueta debe ser binaria (0/1)")
-    if df[label].sum() < 10:
+    if labels.sum() < 10:
         raise ValueError("Hay muy pocos casos positivos para entrenar y evaluar")
+    df[label] = labels.astype(np.int8)
+    numeric_columns = list(dict.fromkeys([*cfg["features"]["numeric"], *([tcol] if tcol else [])]))
+    for column in numeric_columns:
+        converted = pd.to_numeric(df[column], errors="coerce")
+        invalid = df[column].notna() & converted.isna()
+        if invalid.any():
+            raise ValueError(f"La columna numérica {column!r} contiene valores no numéricos")
+        converted = converted.replace([np.inf, -np.inf], np.nan)
+        df[column] = converted.astype(np.float32) if column in cfg["features"]["numeric"] else converted
+    if tcol and df[tcol].isna().any():
+        raise ValueError(f"La columna temporal {tcol!r} contiene valores nulos o no numéricos")
+    for column in cfg["features"].get("log_transform", []):
+        if column not in cfg["features"]["numeric"]:
+            raise ValueError(f"La columna log_transform {column!r} no está en features.numeric")
+        if (df[column].dropna() < 0).any():
+            raise ValueError(f"La columna {column!r} tiene valores negativos incompatibles con log1p")
     return df
 
 
@@ -125,8 +179,19 @@ def split_dataset(df: pd.DataFrame, cfg: dict[str, Any]):
         raise ValueError("train_frac y val_frac deben ser positivos y sumar menos de 1")
 
     if s["strategy"] == "temporal":
-        df = df.sort_values(cfg["data"]["time_column"], kind="stable").reset_index(drop=True)
-        i, j = int(len(df) * tr), int(len(df) * (tr + va))
+        time_column = cfg["data"]["time_column"]
+        df = df.sort_values(time_column, kind="stable").reset_index(drop=True)
+        # Keep all rows with the same timestamp in one partition.
+        group_sizes = df.groupby(time_column, sort=True, dropna=False).size().to_numpy()
+        group_ends = np.cumsum(group_sizes)
+        i_group = min(int(np.searchsorted(group_ends, len(df) * tr, side="left")), len(group_ends) - 2)
+        j_group = min(
+            int(np.searchsorted(group_ends, len(df) * (tr + va), side="left")), len(group_ends) - 1
+        )
+        i = int(group_ends[i_group])
+        j = int(group_ends[max(i_group + 1, j_group)])
+        if i <= 0 or j <= i or j >= len(df):
+            raise ValueError("La partición temporal no produjo tres segmentos no vacíos")
         return df.iloc[:i].copy(), df.iloc[i:j].copy(), df.iloc[j:].copy()
 
     if s["strategy"] == "stratified":

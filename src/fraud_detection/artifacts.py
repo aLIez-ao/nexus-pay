@@ -14,7 +14,7 @@ import sklearn
 import torch
 
 from .model import MLP, predict_proba
-from .schema import FEATURE_COLUMNS, SCHEMA_VERSION
+from .schema import SCHEMA_VERSION
 
 MANIFEST = "manifest.json"
 PREPROCESSOR = "preprocessor.joblib"
@@ -102,8 +102,20 @@ def load_artifact(path: str | Path) -> Predictor:
             f"Versión de esquema incompatible: artefacto={manifest.get('schema_version')!r}, "
             f"código={SCHEMA_VERSION!r}"
         )
-    if list(manifest["features"]["columns"]) != list(FEATURE_COLUMNS):
-        raise ArtifactError("Las columnas del artefacto no coinciden con el contrato de la API (schema.py)")
+    features = manifest.get("features", {})
+    numeric = features.get("numeric", [])
+    categorical = features.get("categorical", [])
+    columns = features.get("columns", [])
+    if (
+        not isinstance(numeric, list)
+        or not isinstance(categorical, list)
+        or not isinstance(columns, list)
+        or columns != numeric + categorical
+        or not columns
+        or not all(isinstance(column, str) for column in columns)
+        or len(columns) != len(set(columns))
+    ):
+        raise ArtifactError("El manifiesto contiene un esquema de características inválido")
 
     for lib, current in (("scikit-learn", sklearn.__version__), ("torch", torch.__version__.split("+")[0])):
         saved = manifest.get("libraries", {}).get(lib)

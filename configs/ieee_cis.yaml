@@ -1,0 +1,83 @@
+# Entrenamiento con el conjunto real IEEE-CIS/Vesta.
+# Descarga train_transaction.csv y train_identity.csv desde Kaggle después de aceptar sus reglas.
+# En Docker Compose, NEXUSPAY_CONFIG=/app/configs/ieee_cis.yaml selecciona esta configuración.
+
+model_version: "0.2.0-ieee-cis"
+seed: 42
+
+paths:
+  artifacts_dir: artifacts/ieee_cis
+  reports_dir: reports/ieee_cis
+  processed_dir: data/processed/ieee_cis
+
+data:
+  source: csv
+  name: IEEE-CIS/Vesta
+  csv_path: data/raw/train_transaction.csv
+  identity_csv_path: data/raw/train_identity.csv
+  join_key: TransactionID
+  label_column: isFraud
+  time_column: TransactionDT
+
+split:
+  strategy: temporal
+  train_frac: 0.70
+  val_frac: 0.15
+
+features:
+  numeric:
+    - TransactionAmt
+    - dist1
+    - dist2
+  numeric_ranges:
+    - prefix: C
+      start: 1
+      end: 14
+    - prefix: D
+      start: 1
+      end: 15
+    - prefix: V
+      start: 1
+      end: 339
+  categorical:
+    - ProductCD
+    - card4
+    - card6
+    - P_emaildomain
+    - R_emaildomain
+    - M1
+    - M2
+    - M3
+    - M4
+    - M5
+    - M6
+    - M7
+    - M8
+    - M9
+    - DeviceType
+  log_transform:
+    - TransactionAmt
+
+baseline:
+  max_iter: 1000
+
+model:
+  hidden: [64, 32]
+  dropout: 0.2
+  learning_rate: 0.001
+  weight_decay: 0.00001
+  batch_size: 1024
+  max_epochs: 40
+  patience: 5
+  pos_weight: auto
+
+threshold:
+  strategy: min_recall
+  min_recall: 0.80
+  cost_fn: 100.0
+  cost_fp: 1.0
+
+benchmark:
+  warmup: 100
+  iterations: 1000
+  batch_sizes: [1, 32, 256]

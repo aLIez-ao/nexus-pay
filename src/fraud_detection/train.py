@@ -41,6 +41,12 @@ def run(cfg: dict[str, Any]) -> dict[str, Any]:
     train, val, test = split_dataset(df, cfg)
     splits = split_summary({"train": train, "val": val, "test": test}, cfg)
     y_tr, y_va, y_te = (p[label].to_numpy().astype(int) for p in (train, val, test))
+    for name, labels in (("train", y_tr), ("validation", y_va), ("test", y_te)):
+        if labels.sum() == 0 or labels.sum() == len(labels):
+            raise ValueError(
+                f"La partición {name} necesita ejemplos positivos y negativos; "
+                f"obtenidos {int(labels.sum())} positivos de {len(labels)} filas"
+            )
 
     # 2) preprocesamiento ajustado SOLO con entrenamiento
     pre = build_preprocessor(feats["numeric"], feats["categorical"], feats.get("log_transform"))
@@ -76,12 +82,15 @@ def run(cfg: dict[str, Any]) -> dict[str, Any]:
         cal_objs[name], test_scores[name], thresholds[name] = cal, p_te, thr
 
     figures = plot_results(y_te, test_scores, thresholds, mlp_info["history"], reports / "figures")
+    data_name = cfg["data"].get("name", cfg["data"]["source"])
+    data_is_synthetic = cfg["data"]["source"] == "synthetic"
 
     # 5) artefacto versionado (se sirve el MLP)
     extra = {
         "data": {
             "source": cfg["data"]["source"],
-            "synthetic": cfg["data"]["source"] == "synthetic",
+            "name": data_name,
+            "synthetic": data_is_synthetic,
             "splits": splits,
             "split_strategy": cfg["split"]["strategy"],
         },
@@ -101,7 +110,8 @@ def run(cfg: dict[str, Any]) -> dict[str, Any]:
 
     summary = {
         "model_version": cfg["model_version"],
-        "data_source": cfg["data"]["source"],
+        "data_source": data_name,
+        "data_is_synthetic": data_is_synthetic,
         "splits": splits,
         "threshold_policy": t_cfg,
         "mlp_training": {k: v for k, v in mlp_info.items() if k != "history"},
@@ -116,6 +126,7 @@ def run(cfg: dict[str, Any]) -> dict[str, Any]:
         json.dumps(data_profile, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     (reports / "results.md").write_text(render_report(summary), encoding="utf-8")
+    (reports / "model_card.md").write_text(render_model_card(summary, cfg), encoding="utf-8")
     return summary
 
 
@@ -134,7 +145,7 @@ def render_report(s: dict[str, Any]) -> str:
         "|---|---|---|---|---|---|---|---|\n"
     )
     lines = ["# Resultados de la última ejecución", ""]
-    if s["data_source"] == "synthetic":
+    if s.get("data_is_synthetic", s["data_source"] == "synthetic"):
         lines += [
             "> **Aviso:** los datos son sintéticos. Estas cifras sólo comprueban que el flujo funciona "
             "y no describen el desempeño con transacciones reales.",
@@ -182,6 +193,51 @@ def render_report(s: dict[str, Any]) -> str:
         "## Figuras",
         "",
         *[f"- `figures/{f}`" for f in s["figures"]],
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def render_model_card(summary: dict[str, Any], cfg: dict[str, Any]) -> str:
+    """Write model notes from the actual dataset/configuration used in this run."""
+    data = summary["splits"]
+    metrics = summary["results"]["mlp"]["test"]
+    numeric = cfg["features"]["numeric"]
+    categorical = cfg["features"]["categorical"]
+    lines = [
+        f"# Model card: Nexus Pay {summary['model_version']}",
+        "",
+        "## Propósito",
+        "",
+        "Prototipo académico que estima un puntaje para priorizar la revisión de transacciones. No autoriza ni rechaza pagos.",
+        "",
+        "## Datos",
+        "",
+        f"- Fuente configurada: {summary['data_source']}.",
+        f"- Estrategia de partición: {cfg['split']['strategy']}.",
+        f"- Características: {len(numeric)} numéricas y {len(categorical)} categóricas.",
+        f"- Filas de entrenamiento/validación/prueba: {data['train']['rows']:,} / {data['val']['rows']:,} / {data['test']['rows']:,}.",
+        f"- Fraude en prueba: {data['test']['frauds']:,} ({data['test']['fraud_rate']:.3%}).",
+        "",
+        "## Modelo y decisión",
+        "",
+        "MLP en PyTorch con capas densas, ReLU, Dropout, ponderación positiva y parada temprana por PR-AUC de validación. Se calibra con Platt y se compara con regresión logística ponderada.",
+        f"El umbral de revisión ({metrics['threshold']:.6f}) se eligió con la política `{summary['threshold_policy']['strategy']}` sobre validation.",
+        "",
+        "## Resultados de prueba",
+        "",
+        f"PR-AUC {metrics['pr_auc']:.4f}; ROC-AUC {metrics['roc_auc']:.4f}; precisión {metrics['precision']:.4f}; recall {metrics['recall']:.4f}; F1 {metrics['f1']:.4f}; tasa de alertas {metrics['alert_rate']:.3%}.",
+        "",
+        "## Límites de uso",
+        "",
+    ]
+    if summary["data_is_synthetic"]:
+        lines.append("Los datos son sintéticos. Estas métricas sólo verifican el flujo y no representan capacidad sobre transacciones reales.")
+    else:
+        lines.append("Los resultados aplican únicamente a la muestra histórica y a las features incluidas. No demuestran generalización a transacciones actuales ni a un entorno bancario real.")
+    lines += [
+        "El conjunto de prueba se evaluó con el umbral congelado, pero la selección de época, calibración y umbral comparten validation; esa reutilización puede hacer que el umbral sea optimista.",
+        "La API requiere las características definidas en el manifiesto. En IEEE-CIS/Vesta, varias columnas son features derivadas del proveedor y no se calculan desde datos crudos por este servicio.",
         "",
     ]
     return "\n".join(lines)

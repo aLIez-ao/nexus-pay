@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from typing import Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 
 TerminalType = Literal["pos", "atm", "online", "contactless"]
 Country = Literal["MX", "US", "OTHER"]
@@ -56,6 +56,33 @@ class Transaction(BaseModel):
     hour_of_day: int = Field(ge=0, le=23, description="Hora local de la transacción")
     terminal_type: TerminalType
     country: Country
+
+
+def build_request_model(feature_spec: dict) -> type[BaseModel]:
+    """Build the API request schema from the feature contract stored in an artifact."""
+    numeric = list(feature_spec.get("numeric", []))
+    categorical = list(feature_spec.get("categorical", []))
+    columns = list(feature_spec.get("columns", []))
+    expected = numeric + categorical
+    if not expected or columns != expected or len(expected) != len(set(expected)):
+        raise ValueError("El manifiesto contiene un esquema de características inválido")
+    if columns == list(FEATURE_COLUMNS):
+        return Transaction
+
+    fields = {}
+    for name in numeric:
+        if not isinstance(name, str) or not name.isidentifier():
+            raise ValueError(f"Nombre de característica no válido para la API: {name!r}")
+        fields[name] = (float | None, Field(..., allow_inf_nan=False, description="Valor numérico; null se imputa"))
+    for name in categorical:
+        if not isinstance(name, str) or not name.isidentifier():
+            raise ValueError(f"Nombre de característica no válido para la API: {name!r}")
+        fields[name] = (str | None, Field(..., description="Categoría; null se imputa"))
+    return create_model(
+        "TransactionRequest",
+        __config__=ConfigDict(extra="forbid"),
+        **fields,
+    )
 
 
 class PredictionResponse(BaseModel):

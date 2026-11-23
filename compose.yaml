@@ -7,6 +7,8 @@ services:
       OMP_NUM_THREADS: "2"
       MKL_NUM_THREADS: "2"
     volumes:
+      - ./configs:/app/configs:ro
+      - ./data:/app/data:ro
       - ./artifacts:/app/artifacts
       - ./reports:/app/reports
     restart: "no"

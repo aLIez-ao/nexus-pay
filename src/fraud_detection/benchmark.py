@@ -49,8 +49,20 @@ def _time(fn, warmup: int, iterations: int) -> list[float]:
     return out
 
 
+def _example_for_predictor(predictor) -> dict:
+    features = predictor.manifest["features"]
+    if list(features["columns"]) == list(
+        (*features.get("numeric", []), *features.get("categorical", []))
+    ) and set(features["columns"]) == set(EXAMPLE):
+        return EXAMPLE
+    example = {column: 0.0 for column in features["numeric"]}
+    example.update({column: "BENCHMARK" for column in features["categorical"]})
+    return example
+
+
 def run_benchmark(artifact_dir: str, warmup: int, iterations: int, batch_sizes: list[int]) -> dict:
     predictor = load_artifact(artifact_dir)
+    example = _example_for_predictor(predictor)
     result: dict = {
         "machine": {
             "platform": platform.platform(),
@@ -67,7 +79,7 @@ def run_benchmark(artifact_dir: str, warmup: int, iterations: int, batch_sizes: 
 
     # modelo directo, por tamaño de lote (incluye armado del DataFrame y preprocesamiento)
     for b in batch_sizes:
-        df = pd.DataFrame([EXAMPLE] * b)
+        df = pd.DataFrame([example] * b)
         times = _time(lambda: predictor.predict_proba(df), warmup, max(iterations // max(b // 8, 1), 50))
         result[f"inference_batch_{b}"] = {**_stats(times), "batch_size": b}
 
@@ -76,7 +88,7 @@ def run_benchmark(artifact_dir: str, warmup: int, iterations: int, batch_sizes: 
 
     with TestClient(create_app(artifact_dir)) as client:
         def call():
-            r = client.post("/predict", json=EXAMPLE)
+            r = client.post("/predict", json=example)
             r.raise_for_status()
 
         result["api_asgi_single_request"] = {**_stats(_time(call, warmup, iterations)), "batch_size": 1}
