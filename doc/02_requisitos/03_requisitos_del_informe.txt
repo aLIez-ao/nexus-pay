@@ -1,0 +1,7 @@
+- Descripción clara del problema que estás abordando ¿Por qué este proyecto es relevante?
+- Herramientas y técnicas utilizadas.
+- Descripción de cualquier desafío encontrado y cómo se abordó.
+- Presentación de los resultados obtenidos.
+- Imágenes, gráficas, cuadernos de código o cualquier material audiovisual para respaldar los resultados.
+- Conclusiones obtenidas a partir del análisis de los datos ¿Cómo se puede aplicar o utilizar el análisis realizado en la vida real?
+- Trabajo futuro (extensiones o mejoras del proyecto).

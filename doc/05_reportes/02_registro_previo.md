@@ -28,7 +28,7 @@ Estas cifras no valen como desempeño bancario: los datos los generé yo, y la p
 
 **Para arrancar:** `make install`, `make train` (23 s) y `make serve`. La documentación interactiva queda en `/docs`.
 
-**Pendiente tuyo (sección 11 del plan):** elegir un dataset público con su licencia, acordar el costo relativo de falsos negativos y falsos positivos, y decidir dónde medir la latencia definitiva. `README.md` lo lista.
+**Decisión tomada:** se eligió IEEE-CIS/Vesta. La configuración y el cargador ya están preparados; para entrenar falta que el equipo descargue los CSV desde Kaggle y acepte sus reglas. También faltan acordar el costo relativo de falsos negativos y falsos positivos y decidir dónde medir la latencia definitiva. `README.md` lo lista.
 
 Archivos en `carpeta de entrega`:
 - nexus-pay.zip

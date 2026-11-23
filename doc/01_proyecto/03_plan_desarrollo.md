@@ -73,7 +73,7 @@ La API debe cargar el artefacto una sola vez al iniciar. Cada solicitud valida e
 **Actividades**
 
 - Acordar qué significa una transacción fraudulenta, qué unidad representa una fila y qué decisión se espera del prototipo.
-- Seleccionar el dataset público y revisar licencia, disponibilidad de etiqueta, diccionario de datos y posibles variables sensibles.
+- Confirmar acceso y reglas de uso del dataset elegido IEEE-CIS/Vesta, disponibilidad de la etiqueta, diccionario de datos y posibles variables sensibles.
 - Definir las métricas primarias y el costo operacional de falsos negativos frente a falsos positivos.
 - Crear entorno, dependencias fijadas, estructura inicial y convenciones de configuración.
 
@@ -137,10 +137,11 @@ La API debe cargar el artefacto una sola vez al iniciar. Cada solicitud valida e
 - Devolver probabilidad, decisión (`legitimate`/`review` o `fraud` según la política acordada) y versión del modelo.
 - Añadir `GET /health` para disponibilidad y carga correcta del artefacto; evitar incluir datos sensibles en logs.
 - Cargar artefactos al inicio, validar incompatibilidad de versiones y manejar excepciones sin filtrar detalles internos.
+- Empaquetar la aplicación en una imagen Docker y definir Compose para ejecutar entrenamiento, persistir el artefacto y arrancar la API después de que el entrenamiento concluya.
 
-**Entregables**: aplicación FastAPI, esquema de petición/respuesta y guía de ejecución local.
+**Entregables**: aplicación FastAPI, esquema de petición/respuesta, imagen Docker, `compose.yaml` y guía de ejecución local/contenedor.
 
-**Aceptación**: una petición válida produce respuesta consistente con el pipeline offline; entradas ausentes o mal tipadas reciben error 4xx legible.
+**Aceptación**: una petición válida produce respuesta consistente con el pipeline offline; entradas ausentes o mal tipadas reciben error 4xx legible. Compose espera que el entrenamiento termine, conserva el artefacto y deja la API saludable.
 
 ### Fase 5 — Verificación, documentación y demostración
 
@@ -160,22 +161,36 @@ La API debe cargar el artefacto una sola vez al iniciar. Cada solicitud valida e
 ```text
 .
 ├── README.md
-├── PLAN_DESARROLLO.md
-├── pyproject.toml              # o requirements.txt, elegir una sola estrategia
+├── Dockerfile
+├── compose.yaml
+├── pyproject.toml
+├── requirements.lock
 ├── configs/
 │   └── default.yaml
 ├── data/
 │   └── README.md                # instrucciones y diccionario; datos ignorados por Git
 ├── notebooks/
 │   └── 01_exploracion.ipynb
+├── doc/
+│   ├── 00_indice.md
+│   ├── 01_proyecto/
+│   ├── 02_requisitos/
+│   ├── 03_arquitectura/
+│   ├── 04_manuales/
+│   └── 05_reportes/
 ├── src/
 │   └── fraud_detection/
-│       ├── data.py              # carga y validación
-│       ├── features.py          # preprocesamiento
-│       ├── train.py             # entrenamiento
-│       ├── evaluate.py          # métricas y umbral
-│       ├── artifacts.py         # guardar/cargar paquete de modelo
-│       └── api.py               # FastAPI
+│       ├── data.py
+│       ├── features.py
+│       ├── model.py
+│       ├── calibration.py
+│       ├── evaluate.py
+│       ├── train.py
+│       ├── artifacts.py
+│       ├── api.py
+│       ├── schema.py
+│       ├── config.py
+│       └── benchmark.py
 ├── reports/
 │   ├── figures/
 │   └── model_card.md
@@ -185,7 +200,7 @@ La API debe cargar el artefacto una sola vez al iniciar. Cada solicitud valida e
     └── test_artifact.py
 ```
 
-Los notebooks se reservan para exploración y comunicación. El flujo oficial de entrenamiento y evaluación debe residir en módulos ejecutables para facilitar su repetición. El directorio de datos crudos, secretos y artefactos pesados debe estar excluido de Git.
+Los notebooks se reservan para exploración y comunicación. El flujo oficial de entrenamiento y evaluación debe residir en módulos ejecutables para facilitar su repetición. El directorio de datos crudos, secretos y artefactos pesados debe estar excluido de Git y del contexto de construcción de Docker. `doc/` agrupa los documentos del proyecto por tema y orden.
 
 ## 7. Contrato inicial de la API
 
@@ -248,11 +263,11 @@ Plan de seis semanas de trabajo, ajustable al tamaño del equipo y al calendario
 5. README con instalación, reproducción, ejecución de la API y ejemplos.
 6. Registro de limitaciones, decisiones y riesgos del prototipo.
 
-## 11. Próximas decisiones del equipo
+## 11. Decisiones y pendientes del equipo
 
 Antes de comenzar el modelado, cerrar estas decisiones en el README o en `configs/default.yaml`:
 
-- Dataset, licencia y método de acceso.
+- **Dataset elegido:** IEEE-CIS/Vesta. Falta descargar los CSV después de aceptar las reglas Kaggle y registrar la versión/hash de los archivos.
 - Framework neuronal (TensorFlow/Keras o PyTorch).
 - Partición aleatoria, temporal o por grupo, según la semántica de los datos.
 - Métrica/objetivo primario y costo relativo de errores.
