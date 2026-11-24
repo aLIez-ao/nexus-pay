@@ -71,3 +71,23 @@ def test_validate_frame_rejects_bad_data(base_cfg):
     bad.loc[0, "is_fraud"] = 2
     with pytest.raises(ValueError, match="binaria"):
         validate_frame(bad, base_cfg)
+
+
+def test_clip_bounds_extreme_numeric_values(base_cfg):
+    f = base_cfg["features"]
+    df = generate_synthetic(2000, 0.05, seed=8)[_cols(base_cfg)]
+    plain = _pre(base_cfg).fit(df)
+    clipped = build_preprocessor(f["numeric"], f["categorical"], f["log_transform"], clip=10).fit(df)
+    extreme = df.head(2).astype({"n_tx_24h": float})
+    extreme.loc[extreme.index[0], ["n_tx_24h", "amount"]] = 1e12
+    assert np.abs(plain.transform(extreme)).max() > 10
+    out = clipped.transform(extreme)
+    assert np.abs(out).max() == 10 and out.dtype == np.float32
+    np.testing.assert_allclose(out, np.clip(plain.transform(extreme), -10, 10))
+    assert list(clipped.get_feature_names_out()) == list(plain.get_feature_names_out())
+
+
+@pytest.mark.parametrize("bad", [0, -1, float("inf"), float("nan")])
+def test_clip_rejects_invalid_limit(bad):
+    with pytest.raises(ValueError, match="clip"):
+        build_preprocessor(["a"], [], clip=bad)

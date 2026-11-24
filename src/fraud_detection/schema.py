@@ -28,6 +28,9 @@ NUMERIC_FEATURES = (
 CATEGORICAL_FEATURES = ("terminal_type", "country")
 FEATURE_COLUMNS = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
+# Cota amplia para entradas sin un rango de negocio propio: evita desbordar float32 en el modelo.
+MAX_ABS_VALUE = 1e12
+
 
 class Transaction(BaseModel):
     """Una transacción a evaluar. No se aceptan campos desconocidos."""
@@ -48,11 +51,20 @@ class Transaction(BaseModel):
         },
     )
 
-    amount: float = Field(gt=0, le=10_000_000, description="Monto de la transacción")
-    elapsed_seconds: float = Field(ge=0, description="Segundos desde la transacción previa de la misma tarjeta")
+    amount: float = Field(gt=0, le=10_000_000, allow_inf_nan=False, description="Monto de la transacción")
+    elapsed_seconds: float = Field(
+        ge=0,
+        le=MAX_ABS_VALUE,
+        allow_inf_nan=False,
+        description="Segundos desde la transacción previa de la misma tarjeta",
+    )
     n_tx_24h: int = Field(ge=0, le=10_000, description="Transacciones de la tarjeta en las últimas 24 h")
-    avg_amount_30d: float = Field(gt=0, le=10_000_000, description="Monto promedio de la tarjeta en 30 días")
-    distance_from_home_km: float = Field(ge=0, le=20_100, description="Distancia al domicilio registrado")
+    avg_amount_30d: float = Field(
+        gt=0, le=10_000_000, allow_inf_nan=False, description="Monto promedio de la tarjeta en 30 días"
+    )
+    distance_from_home_km: float = Field(
+        ge=0, le=20_100, allow_inf_nan=False, description="Distancia al domicilio registrado"
+    )
     hour_of_day: int = Field(ge=0, le=23, description="Hora local de la transacción")
     terminal_type: TerminalType
     country: Country
@@ -69,11 +81,22 @@ def build_request_model(feature_spec: dict) -> type[BaseModel]:
     if columns == list(FEATURE_COLUMNS):
         return Transaction
 
+    # log1p no está definido para x <= -1; validate_frame exige lo mismo (>= 0) al entrenar.
+    non_negative = set(feature_spec.get("log_transform", []))
     fields = {}
     for name in numeric:
         if not isinstance(name, str) or not name.isidentifier():
             raise ValueError(f"Nombre de característica no válido para la API: {name!r}")
-        fields[name] = (float | None, Field(..., allow_inf_nan=False, description="Valor numérico; null se imputa"))
+        fields[name] = (
+            float | None,
+            Field(
+                ...,
+                ge=0 if name in non_negative else -MAX_ABS_VALUE,
+                le=MAX_ABS_VALUE,
+                allow_inf_nan=False,
+                description="Valor numérico; null se imputa",
+            ),
+        )
     for name in categorical:
         if not isinstance(name, str) or not name.isidentifier():
             raise ValueError(f"Nombre de característica no válido para la API: {name!r}")

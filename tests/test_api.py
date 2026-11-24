@@ -1,7 +1,10 @@
+import json
+
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from fraud_detection import train
 from fraud_detection.api import create_app
 from fraud_detection.artifacts import load_artifact
 from fraud_detection.schema import Transaction
@@ -78,3 +81,53 @@ def test_service_unavailable_without_artifact(tmp_path):
     with TestClient(create_app(tmp_path / "nada")) as c:
         assert c.get("/health").status_code == 503
         assert c.post("/predict", json=VALID).status_code == 503
+
+
+@pytest.mark.parametrize("literal", ["Infinity", "-Infinity", "NaN", "1e400", "1e300"])
+@pytest.mark.parametrize("field", ["amount", "elapsed_seconds", "avg_amount_30d", "distance_from_home_km"])
+def test_non_finite_or_huge_values_get_422(client, field, literal):
+    body = json.dumps({**VALID, field: "@"}).replace('"@"', literal)
+    r = client.post("/predict", content=body, headers={"content-type": "application/json"})
+    assert r.status_code == 422
+    assert any(d["field"] == field for d in r.json()["detail"])
+
+
+@pytest.fixture(scope="module")
+def dynamic_client(trained, tmp_path_factory):
+    """API con un esquema distinto del predeterminado, construido desde el manifiesto."""
+    cfg, _ = trained
+    root = tmp_path_factory.mktemp("dynamic")
+    cfg = {
+        **cfg,
+        "features": {**cfg["features"], "numeric": ["amount", "elapsed_seconds", "n_tx_24h", "avg_amount_30d",
+                                                     "distance_from_home_km"]},
+        "paths": {"artifacts_dir": str(root / "artifact"), "reports_dir": str(root / "reports")},
+    }
+    train.run(cfg)
+    with TestClient(create_app(cfg["paths"]["artifacts_dir"])) as c:
+        yield c
+
+
+DYNAMIC_VALID = {k: v for k, v in VALID.items() if k != "hour_of_day"}
+
+
+@pytest.mark.parametrize("change", [{"amount": -5}, {"amount": 1e300}, {"n_tx_24h": 1e300}, {"n_tx_24h": -1e300}])
+def test_dynamic_schema_rejects_out_of_range(dynamic_client, change):
+    r = dynamic_client.post("/predict", json={**DYNAMIC_VALID, **change})
+    assert r.status_code == 422
+    assert {d["field"] for d in r.json()["detail"]} == set(change)
+
+
+@pytest.mark.parametrize("change", [{}, {"amount": 0}, {"amount": None}, {"n_tx_24h": -1}, {"n_tx_24h": 1e12}])
+def test_dynamic_schema_accepts_valid_values(dynamic_client, change):
+    r = dynamic_client.post("/predict", json={**DYNAMIC_VALID, **change})
+    assert r.status_code == 200 and 0 <= r.json()["fraud_probability"] <= 1
+
+
+def test_training_keeps_manual_model_card(trained, tmp_path):
+    cfg, _ = trained
+    card = tmp_path / "model_card.md"
+    card.write_text("manual", encoding="utf-8")
+    train.run({**cfg, "paths": {"artifacts_dir": str(tmp_path / "a"), "reports_dir": str(tmp_path)}})
+    assert card.read_text(encoding="utf-8") == "manual"
+    assert (tmp_path / "model_card_generated.md").is_file()

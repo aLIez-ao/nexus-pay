@@ -38,6 +38,7 @@ features:
     - elapsed_seconds
     - avg_amount_30d
     - distance_from_home_km
+  clip: null                        # máximo de desviaciones estándar tras escalar (null = sin cota)
 
 baseline:
   max_iter: 1000                    # regresión logística con class_weight="balanced"

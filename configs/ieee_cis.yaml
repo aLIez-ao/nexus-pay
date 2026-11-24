@@ -57,6 +57,7 @@ features:
     - DeviceType
   log_transform:
     - TransactionAmt
+  clip: 20                          # desviaciones estándar; elegida sólo con validación (3 semillas)
 
 baseline:
   max_iter: 1000

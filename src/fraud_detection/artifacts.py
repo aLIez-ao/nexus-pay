@@ -80,6 +80,7 @@ def save_artifact(
             "numeric": list(cfg["features"]["numeric"]),
             "categorical": list(cfg["features"]["categorical"]),
             "log_transform": list(cfg["features"].get("log_transform", [])),
+            "clip": cfg["features"].get("clip"),
             "columns": list(cfg["features"]["numeric"]) + list(cfg["features"]["categorical"]),
         },
         "architecture": arch,

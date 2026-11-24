@@ -90,7 +90,7 @@ características, hiperparámetros, política de umbral y parámetros del benchm
 configs/default.yaml     configuración
 src/fraud_detection/     data, features, model, calibration, train, evaluate, artifacts, api, benchmark, schema
 tests/                   pruebas de transformaciones, particiones, umbral, artefacto y contrato de la API
-reports/                 model_card.md (versionado) + métricas, figuras y latencia generadas
+reports/                 model_card.md (manual, versionado) + model_card_generated.md, métricas, figuras y latencia generadas
 data/                    README con la fuente y el diccionario; datos ignorados por Git
 ```
 

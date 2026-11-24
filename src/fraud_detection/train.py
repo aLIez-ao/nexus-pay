@@ -49,7 +49,7 @@ def run(cfg: dict[str, Any]) -> dict[str, Any]:
             )
 
     # 2) preprocesamiento ajustado SOLO con entrenamiento
-    pre = build_preprocessor(feats["numeric"], feats["categorical"], feats.get("log_transform"))
+    pre = build_preprocessor(feats["numeric"], feats["categorical"], feats.get("log_transform"), feats.get("clip"))
     X_tr = pre.fit_transform(train[columns])
     X_va, X_te = pre.transform(val[columns]), pre.transform(test[columns])
 
@@ -64,7 +64,7 @@ def run(cfg: dict[str, Any]) -> dict[str, Any]:
         "mlp": (predict_proba(mlp, X_va), predict_proba(mlp, X_te)),
     }
 
-    # 4) calibración y umbral con validación; evaluación única en prueba
+    # 4) calibración y umbral con validación; prueba con umbral congelado
     t_cfg = cfg["threshold"]
     results: dict[str, Any] = {}
     cal_objs, test_scores, thresholds = {}, {}, {}
@@ -126,7 +126,8 @@ def run(cfg: dict[str, Any]) -> dict[str, Any]:
         json.dumps(data_profile, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     (reports / "results.md").write_text(render_report(summary), encoding="utf-8")
-    (reports / "model_card.md").write_text(render_model_card(summary, cfg), encoding="utf-8")
+    # reports/model_card.md está versionada y se redacta a mano: no se sobrescribe.
+    (reports / "model_card_generated.md").write_text(render_model_card(summary, cfg), encoding="utf-8")
     return summary
 
 
@@ -164,7 +165,7 @@ def render_report(s: dict[str, Any]) -> str:
         f"{pol['cost_fn']}/{pol['cost_fp']}), elegida sólo con validación para cada modelo. "
         "Los valores son marcadores de posición hasta acordar el costo real de cada error.",
         "",
-        "## Prueba (evaluación única, umbral congelado)",
+        "## Prueba (umbral congelado)",
         "",
         head + _row("Regresión logística", s["results"]["baseline"]["test"]),
         _row("MLP", s["results"]["mlp"]["test"]),
@@ -181,8 +182,8 @@ def render_report(s: dict[str, Any]) -> str:
     verdict = "supera" if s["mlp_beats_baseline_on_test_pr_auc"] else "no supera"
     lines.append(
         f"El MLP {verdict} a la línea base en PR-AUC de prueba ({m:.3f} frente a {b:.3f}). "
-        "Con pocos fraudes en prueba las diferencias pequeñas pueden ser ruido; no se tomó "
-        "ninguna decisión de modelado a partir de la prueba."
+        "Las diferencias pequeñas pueden ser ruido. Esta ejecución no usa la prueba para elegir época, "
+        "calibración ni umbral; si se consultó en ejecuciones anteriores, debe declararse en el informe."
     )
     t = s["mlp_training"]
     lines += [
