@@ -9,7 +9,6 @@ Esta carpeta reúne el material del proyecto con nombres numerados y secciones p
 - [03 Arquitectura](03_arquitectura/): arquitectura del flujo y guía de los módulos de código.
 - [04 Manuales](04_manuales/): guía de uso del prototipo y despliegue con Docker.
 - [05 Reportes](05_reportes/): auditoría del estado actual, registro previo y trabajo pendiente.
-- [06 Artículos](06_articulo/): tres versiones de artículo en Word/PDF para revisión y selección final.
 
 ## Lectura recomendada
 
@@ -17,7 +16,7 @@ Esta carpeta reúne el material del proyecto con nombres numerados y secciones p
 2. Leer la [arquitectura](03_arquitectura/01_arquitectura_y_flujo.md) y la [guía del código](03_arquitectura/02_guia_del_codigo.md).
 3. Seguir el [manual de usuario](04_manuales/01_manual_de_usuario.md) o el [manual Docker](04_manuales/02_manual_docker.md).
 4. Consultar el [reporte de avance y auditoría](05_reportes/01_avance_y_auditoria.md) y el [plan pendiente](05_reportes/03_trabajo_pendiente.md).
-5. Elegir y revisar una versión del artículo en [06 Artículos](06_articulo/) antes de entregar.
+5. Usar la plantilla IEEE de `02_requisitos/` para preparar el artículo final.
 
 ## Estado y alcance
 

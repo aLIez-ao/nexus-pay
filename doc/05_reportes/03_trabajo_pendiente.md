@@ -1,6 +1,6 @@
 # Trabajo pendiente
 
-El proyecto ya contiene configuración, datos locales, modelo, API y borradores académicos. Las tareas siguientes cierran reproducibilidad y entrega; los resultados no validan una integración bancaria.
+El proyecto ya contiene configuración, datos locales, modelo y API. Las tareas siguientes cierran reproducibilidad y entrega; los resultados no validan una integración bancaria.
 
 ## Prioridad 1: reproducir y cerrar evaluación
 
@@ -18,9 +18,9 @@ El proyecto ya contiene configuración, datos locales, modelo, API y borradores 
 - Probar `/feedback` con llave ausente/incorrecta/correcta, ID desconocido y confirmación válida; revisar persistencia de SQLite tras reiniciar.
 - Medir latencia, consumo de memoria y permisos de los volúmenes en la máquina destino.
 
-## Prioridad 3: cerrar artículo y exposición
+## Prioridad 3: producir artículo y exposición
 
-- Elegir entre los tres borradores en `../06_articulo/` y verificar que métodos, cifras, umbrales y figuras correspondan a la ejecución final.
+- Redactar el artículo en Word con la plantilla IEEE y verificar que métodos, cifras, umbrales y figuras correspondan a la ejecución final.
 - Renderizar el Word a PDF, revisar visualmente dos columnas, resumen, palabras clave, tablas, figuras, pies y referencias.
 - Verificar fuentes primarias y DOI cuando existan; confirmar con el docente el estilo IEEE/APA requerido.
 - Preparar una exposición de 10 minutos y reservar cinco minutos para preguntas; ensayar con la demo como respaldo.

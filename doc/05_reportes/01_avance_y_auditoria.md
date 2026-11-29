@@ -16,10 +16,10 @@ Estos resultados son del conjunto histórico y una sola configuración/semilla. 
 ## Cambios de esta revisión
 
 - Se quitó el registro conversacional y la ruta local de una máquina del reporte; quedó como resumen factual del avance inicial.
-- Se normalizó el registro histórico y se revisaron las propiedades y el texto extraíble de los tres Word/PDF.
+- Se normalizó el registro histórico del avance inicial.
 - Se documentaron los módulos `tree.py` e `history.py`, la autenticación opcional, `/feedback`, los controles de rango y el flujo Docker con reutilización de artefactos.
 - Se corrigió el caso de una solicitud con tiempo nulo cuando el modelo requiere historial; también se incluye la columna temporal en el control de rango.
-- Se encontraron tres borradores Word/PDF del artículo. La matriz ahora los marca como borradores que requieren revisión, no como entrega final.
+- No hay un artículo Word/PDF final en el árbol actual; se dejó esa brecha visible en la matriz de requisitos.
 
 ## Comprobaciones
 
