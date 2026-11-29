@@ -28,7 +28,7 @@ def test_predict_valid_request(client):
     r = client.post("/predict", json=VALID)
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"fraud_probability", "decision", "model_version"}
+    assert set(body) == {"fraud_probability", "decision", "model_version", "out_of_range"}
     assert 0 <= body["fraud_probability"] <= 1
     assert body["decision"] in {"legitimate", "review"}
 

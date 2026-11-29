@@ -5,9 +5,9 @@ y se incrementa SCHEMA_VERSION; los artefactos con otra versión se rechazan al 
 """
 from __future__ import annotations
 
-from typing import Literal, get_args
+from typing import Annotated, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, create_model
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, create_model
 
 SCHEMA_VERSION = "2"
 
@@ -37,6 +37,7 @@ class Transaction(BaseModel):
 
     model_config = ConfigDict(
         extra="forbid",
+        strict=True,
         json_schema_extra={
             "example": {
                 "amount": 1250.50,
@@ -70,15 +71,18 @@ class Transaction(BaseModel):
     country: Country
 
 
-def build_request_model(feature_spec: dict) -> type[BaseModel]:
-    """Build the API request schema from the feature contract stored in an artifact."""
+def build_request_model(feature_spec: dict, with_id: bool = False) -> type[BaseModel]:
+    """Build the API request schema from the feature contract stored in an artifact.
+
+    Con `with_id`, acepta un `transaction_id` opcional para confirmar después el fraude con /feedback.
+    """
     numeric = list(feature_spec.get("numeric", []))
     categorical = list(feature_spec.get("categorical", []))
     columns = list(feature_spec.get("columns", []))
     expected = numeric + categorical
     if not expected or columns != expected or len(expected) != len(set(expected)):
         raise ValueError("El manifiesto contiene un esquema de características inválido")
-    if columns == list(FEATURE_COLUMNS):
+    if columns == list(FEATURE_COLUMNS) and not with_id:
         return Transaction
 
     # log1p no está definido para x <= -1; validate_frame exige lo mismo (>= 0) al entrenar.
@@ -101,9 +105,16 @@ def build_request_model(feature_spec: dict) -> type[BaseModel]:
         if not isinstance(name, str) or not name.isidentifier():
             raise ValueError(f"Nombre de característica no válido para la API: {name!r}")
         fields[name] = (str | None, Field(..., description="Categoría; null se imputa"))
+    if with_id:
+        if "transaction_id" in fields:
+            raise ValueError("transaction_id está reservado para el historial")
+        fields["transaction_id"] = (
+            int | Annotated[str, StringConstraints(min_length=1, max_length=64)] | None,
+            Field(None, description="Identificador para confirmar el fraude después; si falta, se genera"),
+        )
     return create_model(
         "TransactionRequest",
-        __config__=ConfigDict(extra="forbid"),
+        __config__=ConfigDict(extra="forbid", strict=True),
         **fields,
     )
 
@@ -112,3 +123,16 @@ class PredictionResponse(BaseModel):
     fraud_probability: float = Field(ge=0, le=1, description="Puntaje de riesgo estimado; no es una certeza")
     decision: Literal["legitimate", "review"]
     model_version: str
+    out_of_range: list[str] = Field(
+        default_factory=list, description="Campos fuera de lo visto al entrenar; si hay alguno, la decisión es review"
+    )
+    transaction_id: str | None = Field(None, description="Identificador para /feedback (sólo con historial)")
+
+
+class Feedback(BaseModel):
+    """Confirmación posterior del banco: fraude (contracargo) o legítima."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    transaction_id: int | Annotated[str, StringConstraints(min_length=1, max_length=64)]
+    is_fraud: bool

@@ -26,4 +26,28 @@ def load_config(path: str | Path) -> dict[str, Any]:
     features["numeric"] = numeric
     features.setdefault("categorical", [])
     cfg["features"] = features
+    if cfg.get("tree"):
+        tree = cfg["tree"]
+        for kind in ("numeric", "categorical"):
+            tree[kind] = [*features[kind], *tree.get(f"extra_{kind}", [])]
+        columns = tree["numeric"] + tree["categorical"]
+        if len(columns) != len(set(columns)):
+            raise ValueError(f"tree contiene columnas duplicadas en {path}")
+        spec = tree.get("history")
+        if spec:
+            from .history import raw_columns
+
+            if not tree.get("time_column"):
+                raise ValueError(f"tree.history requiere tree.time_column en {path}")
+            if not spec.get("keys") or float(spec.get("delay_days", 0)) <= 0:
+                raise ValueError(f"tree.history necesita keys y delay_days positivo en {path}")
+            missing = raw_columns(spec) - set(columns)
+            if missing:
+                raise ValueError(f"Las llaves de tree.history usan columnas que no son entradas: {sorted(missing)}")
     return cfg
+
+
+def input_columns(cfg: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """Columnas numéricas y categóricas que necesita algún modelo de la configuración."""
+    source = cfg.get("tree") or cfg["features"]
+    return list(source["numeric"]), list(source["categorical"])

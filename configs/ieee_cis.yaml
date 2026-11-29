@@ -1,8 +1,8 @@
 # Entrenamiento con el conjunto real IEEE-CIS/Vesta.
 # Descarga train_transaction.csv y train_identity.csv desde Kaggle después de aceptar sus reglas.
-# En Docker Compose, NEXUSPAY_CONFIG=/app/configs/ieee_cis.yaml selecciona esta configuración.
+# En Docker Compose, el archivo compose.ieee-cis.yaml selecciona esta configuración.
 
-model_version: "0.2.0-ieee-cis"
+model_version: "0.4.0-ieee-cis"
 seed: 42
 
 paths:
@@ -23,6 +23,7 @@ split:
   strategy: temporal
   train_frac: 0.70
   val_frac: 0.15
+  split_validation: true            # tercios: época, calibración y umbral
 
 features:
   numeric:
@@ -72,9 +73,38 @@ model:
   patience: 5
   pos_weight: auto
 
+tree:                               # variables y parámetros elegidos con cortes temporales dentro de entrenamiento
+  serve: tree                       # modelo que sirve la API: tree | mlp
+  extra_numeric: [card1, card2, card3, card5, addr1, addr2, id_01, id_02, id_03, id_04, id_05, id_06, id_07, id_08, id_09, id_10, id_11, id_13, id_14, id_17, id_18, id_19, id_20, id_21, id_22, id_24, id_25, id_26, id_32]
+  extra_categorical: [id_12, id_15, id_16, id_23, id_27, id_28, id_29, id_30, id_31, id_33, id_34, id_35, id_36, id_37, id_38, DeviceInfo]
+  time_column: TransactionDT        # sólo hora y día de la semana; el valor absoluto no entra al modelo
+  amount: TransactionAmt
+  same: [P_emaildomain, R_emaildomain]
+  normalized_days: [D1, D2, D3, D4, D10, D11, D15]   # día de la transacción menos el contador
+  history:                          # fraudes confirmados del mismo grupo, conocidos tras la demora
+    delay_days: 30                  # como un contracargo; con 7 días mejora más, pero es poco realista
+    keys:                           # D1n = día − D1: fecha de alta aproximada, estable por cliente
+      uid: [card1, addr1, D1n]
+      uid_mail: [card1, addr1, D1n, P_emaildomain]
+      card1: [card1]
+      mail: [P_emaildomain]
+  groups:
+    - [card1]
+    - [card1, addr1]
+    - [card1, addr1, P_emaildomain]
+    - [P_emaildomain]
+    - [DeviceInfo]
+  params:
+    learning_rate: 0.05
+    max_iter: 900
+    max_leaf_nodes: 127
+    min_samples_leaf: 80
+    l2_regularization: 2.0
+    max_features: 0.2
+
 threshold:
   strategy: min_recall
-  min_recall: 0.80
+  min_recall: 0.50
   cost_fn: 100.0
   cost_fp: 1.0
 

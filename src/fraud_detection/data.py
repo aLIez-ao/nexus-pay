@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-from .config import load_config
+from .config import input_columns, load_config
 from .schema import COUNTRIES, TERMINAL_TYPES
 
 
@@ -68,6 +68,14 @@ def generate_synthetic(n_rows: int = 200_000, fraud_rate: float = 0.005, seed: i
     )
 
 
+def _read_csv(path: str, usecols: list[str], numeric: list[str]) -> pd.DataFrame:
+    """Lee las numéricas directamente como float32 (la mitad de memoria que float64)."""
+    try:
+        return pd.read_csv(path, usecols=usecols, dtype={c: np.float32 for c in numeric if c in usecols})
+    except ValueError:  # hay texto en una numérica: validate_frame indica en cuál columna
+        return pd.read_csv(path, usecols=usecols)
+
+
 def load_dataset(cfg: dict[str, Any]) -> pd.DataFrame:
     d = cfg["data"]
     if d["source"] == "synthetic":
@@ -75,7 +83,8 @@ def load_dataset(cfg: dict[str, Any]) -> pd.DataFrame:
     if d["source"] == "csv":
         if not d.get("csv_path"):
             raise ValueError("data.csv_path es obligatorio cuando data.source = csv")
-        feature_columns = [*cfg["features"]["numeric"], *cfg["features"]["categorical"]]
+        numeric, categorical = input_columns(cfg)
+        feature_columns = [*numeric, *categorical]
         required = set(feature_columns) | {d["label_column"]}
         if d.get("time_column"):
             required.add(d["time_column"])
@@ -93,25 +102,27 @@ def load_dataset(cfg: dict[str, Any]) -> pd.DataFrame:
             transaction_usecols = [c for c in transaction_header if c in required or c == key]
             identity_required = (required - transaction_names) | {key}
             identity_usecols = [c for c in identity_header if c in identity_required]
-            transactions = pd.read_csv(d["csv_path"], usecols=transaction_usecols)
-            identity = pd.read_csv(identity_path, usecols=identity_usecols)
+            transactions = _read_csv(d["csv_path"], transaction_usecols, numeric)
+            identity = _read_csv(identity_path, identity_usecols, numeric)
             for name, frame in (("transacciones", transactions), ("identidad", identity)):
                 if frame[key].duplicated().any():
                     raise ValueError(f"La columna de unión {key!r} contiene duplicados en {name}")
             merged = transactions.merge(identity, on=key, how="left", validate="one_to_one")
-            return merged.drop(columns=[key]) if key not in required else merged
+            keep_key = key in required or bool((cfg.get("tree") or {}).get("history"))  # identifica la base de historial
+            return merged if keep_key else merged.drop(columns=[key])
         missing = required - set(transaction_header)
         if missing:
             raise ValueError(f"Faltan columnas requeridas en el CSV: {sorted(missing)}")
         usecols = [c for c in transaction_header if c in required]
-        return pd.read_csv(d["csv_path"], usecols=usecols)
+        return _read_csv(d["csv_path"], usecols, numeric)
     raise ValueError(f"data.source desconocido: {d['source']!r}")
 
 
 def validate_frame(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
     label = cfg["data"]["label_column"]
     tcol = cfg["data"].get("time_column")
-    needed = [label, *cfg["features"]["numeric"], *cfg["features"]["categorical"]]
+    numeric, categorical = input_columns(cfg)
+    needed = [label, *numeric, *categorical]
     if cfg["split"]["strategy"] == "temporal":
         if not tcol:
             raise ValueError("split.strategy = temporal requiere data.time_column")
@@ -119,12 +130,12 @@ def validate_frame(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
     missing = [c for c in needed if c not in df.columns]
     if missing:
         raise ValueError(f"Faltan columnas en el dataset: {missing}")
-    feature_columns = [*cfg["features"]["numeric"], *cfg["features"]["categorical"]]
+    feature_columns = [*numeric, *categorical]
     if label in feature_columns:
         raise ValueError("La etiqueta no puede aparecer entre las características")
     if len(feature_columns) != len(set(feature_columns)):
         raise ValueError("Hay columnas repetidas entre las características")
-    df = df.copy()
+    df = df.copy(deep=False)  # no modifica el original: cada columna se reemplaza, no se escribe en sitio
     labels = pd.to_numeric(df[label], errors="coerce")
     if (df[label].notna() & labels.isna()).any():
         raise ValueError(f"La columna de etiqueta {label!r} contiene valores no numéricos")
@@ -135,14 +146,20 @@ def validate_frame(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
     if labels.sum() < 10:
         raise ValueError("Hay muy pocos casos positivos para entrenar y evaluar")
     df[label] = labels.astype(np.int8)
-    numeric_columns = list(dict.fromkeys([*cfg["features"]["numeric"], *([tcol] if tcol else [])]))
+    numeric_columns = list(dict.fromkeys([*numeric, *([tcol] if tcol else [])]))
+    updated = {}
     for column in numeric_columns:
         converted = pd.to_numeric(df[column], errors="coerce")
         invalid = df[column].notna() & converted.isna()
         if invalid.any():
             raise ValueError(f"La columna numérica {column!r} contiene valores no numéricos")
-        converted = converted.replace([np.inf, -np.inf], np.nan)
-        df[column] = converted.astype(np.float32) if column in cfg["features"]["numeric"] else converted
+        if np.isinf(converted.to_numpy(dtype=np.float64, na_value=np.nan)).any():
+            converted = converted.replace([np.inf, -np.inf], np.nan)
+        if column in numeric:
+            converted = converted.astype(np.float32)
+        updated[column] = converted
+    others = [c for c in df.columns if c not in updated]
+    df = pd.concat([df[others], pd.DataFrame(updated, index=df.index)], axis=1)[list(df.columns)]
     if tcol and df[tcol].isna().any():
         raise ValueError(f"La columna temporal {tcol!r} contiene valores nulos o no numéricos")
     for column in cfg["features"].get("log_transform", []):
@@ -203,6 +220,14 @@ def split_dataset(df: pd.DataFrame, cfg: dict[str, Any]):
         return train.copy(), val.copy(), test.copy()
 
     raise ValueError(f"split.strategy desconocido: {s['strategy']!r}")
+
+
+def split_validation(val: pd.DataFrame, cfg: dict[str, Any]):
+    """Devuelve (época, calibración, umbral): tercios temporales consecutivos, o la misma validación tres veces."""
+    if not cfg["split"].get("split_validation"):
+        return val, val, val
+    a, b = len(val) // 3, 2 * len(val) // 3
+    return val.iloc[:a], val.iloc[a:b], val.iloc[b:]
 
 
 def split_summary(parts: dict[str, pd.DataFrame], cfg: dict[str, Any]) -> dict[str, Any]:
