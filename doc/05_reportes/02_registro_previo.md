@@ -1,34 +1,36 @@
-Voy a construir el repositorio `nexus-pay` siguiendo tu plan de desarrollo y la propuesta. Primero reviso qué hay disponible en el entorno.
+# Registro del avance inicial
 
-Ya están el esqueleto, la configuración, el esquema y el módulo de datos; sigo con preprocesamiento, modelo y evaluación.
+Este documento conserva las decisiones y resultados reportados en la primera entrega del prototipo. No sustituye una
+reproducción de esos experimentos.
 
-El pipeline completo corre (23 s). Corrijo un aviso de PyTorch y escribo las pruebas.
+## Alcance inicial
 
-32 pruebas pasan. Mido latencia y limpio una aserción sin sentido que dejé en una prueba.
+- Se implementaron carga y preparación de datos, regresión logística de referencia, una red neuronal MLP, evaluación,
+  selección de umbral, almacenamiento de artefactos y una API FastAPI.
+- Se usaron datos sintéticos reproducibles: 200 000 transacciones y una tasa aproximada de fraude de 0.5 %.
+- Se eligió PyTorch para el MLP y ponderación de clases para tratar el desbalance. No se aplicó sobremuestreo antes de
+  separar las particiones.
+- La respuesta de la API clasifica como `legitimate` o `review`; no bloquea pagos.
+- El umbral inicial buscó recall de al menos 0.80 en validación. Se dejó como provisional hasta acordar los costos de
+  errores y la capacidad operativa de revisión.
 
-Latencia ≈ 6 ms por inferencia, 8 ms por petición completa (p50). Ahora documentación, dependencias fijadas y una prueba con servidor real.
+## Resultados históricos reportados
 
-Construí `nexus-pay` siguiendo tu plan: el flujo completo corre de punta a punta, las 32 pruebas pasan y probé la API con un servidor real. El MLP quedó entrenado y guardado en `artifacts/latest`, dentro del zip.
+Los valores siguientes corresponden a la ejecución sintética de la primera entrega y no son evidencia de desempeño
+con IEEE-CIS/Vesta ni con transacciones bancarias reales:
 
-**Qué incluye:** estructura del plan y el código en `src/fraud_detection/`, más pruebas, README, model card, `requirements.lock` y un `Makefile`.
+- PR-AUC en prueba: 0.836 para el MLP y 0.695 para la regresión logística.
+- Con recall aproximado de 0.83, el MLP marcó 0.73 % de las transacciones, con 95 falsos positivos y 26 fraudes no
+  detectados.
+- Latencia reportada sin red: 5.7 ms p50 / 7.3 ms p95 para inferencia directa y 8.0 ms p50 / 11 ms p95 para una
+  petición completa a `/predict`.
 
-**Decisiones que tomé, porque el plan las dejaba abiertas:**
-- **Framework:** PyTorch, instalado en el entorno.
-- **Datos:** los generé sintéticos y reproducibles (200 000 transacciones, ~0.5 % de fraude), porque no hay un dataset público elegido ni acceso para descargarlo. Para usar uno real hay que cambiar `configs/default.yaml` y `schema.py`; `data/README.md` explica cómo.
-- **Desbalance:** descarté SMOTE y usé ponderación de clases. Así se cumple lo que pide tu plan: nada de remuestreo antes de particionar.
-- **Respuesta de la API:** `legitimate` o `review`, sin bloqueo automático.
-- **Umbral:** recall mínimo de 0.80 en validación. Es provisional; el plan dice que costos y objetivos se acuerdan después de ver el dataset.
+La ejecución original también registró 32 pruebas aprobadas y una comprobación de API con servidor. Esos resultados
+pertenecen a aquella entrega; este documento no afirma que se hayan repetido en el entorno actual.
 
-**Resultados de esta ejecución (sobre datos sintéticos):**
-- **Prueba (PR-AUC):** el MLP obtuvo 0.836 y la regresión logística 0.695, con las mismas particiones temporales.
-- **Alertas (recall ≈ 0.83):** 0.73 % de transacciones marcadas en el MLP, 95 falsos positivos y 26 fraudes no detectados.
-- **Latencia (sin red):** inferencia directa ≈ 5.7 ms p50 / 7.3 ms p95; una petición completa a `/predict` ≈ 8.0 ms p50 / 11 ms p95.
+## Decisiones posteriores
 
-Estas cifras no valen como desempeño bancario: los datos los generé yo, y la propia salida del entrenamiento lo advierte. La latencia también depende de esta máquina, así que habría que medirla de nuevo en el entorno final.
-
-**Para arrancar:** `make install`, `make train` (23 s) y `make serve`. La documentación interactiva queda en `/docs`.
-
-**Decisión tomada:** se eligió IEEE-CIS/Vesta. La configuración y el cargador ya están preparados; para entrenar falta que el equipo descargue los CSV desde Kaggle y acepte sus reglas. También faltan acordar el costo relativo de falsos negativos y falsos positivos y decidir dónde medir la latencia definitiva. `README.md` lo lista.
-
-Archivos en `carpeta de entrega`:
-- nexus-pay.zip
+Se eligió IEEE-CIS/Vesta como fuente objetivo. La configuración y el cargador están en el repositorio; para evaluar el
+conjunto real, el equipo debe descargar `train_transaction.csv` y `train_identity.csv` desde Kaggle y aceptar sus
+reglas. Aún deben acordarse los costos relativos de falsos negativos y falsos positivos, además del entorno donde se
+medirá la latencia definitiva.
