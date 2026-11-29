@@ -7,7 +7,7 @@ sintética sirve una red neuronal MLP; IEEE-CIS puede servir árboles potenciado
 Se construyó a partir de la [propuesta](doc/01_proyecto/01_propuesta_proyecto.md) y el [plan de desarrollo](doc/01_proyecto/03_plan_desarrollo.md). La [documentación organizada](doc/00_indice.md) incluye arquitectura, guía del código, manuales, matriz de requisitos y reportes.
 
 > **Alcance:** no autoriza ni rechaza pagos reales. La configuración predeterminada entrena con datos **sintéticos**;
-> IEEE-CIS/Vesta tiene una configuración separada y sus métricas históricas están en `reports/ieee_cis/`.
+> IEEE-CIS/Vesta tiene una configuración separada; consulta el [resumen de resultados](doc/05_reportes/04_resultados_ieee_cis.md).
 
 ## Requisitos
 Para el entorno fijado, usa Python 3.13; `requirements.lock` corresponde a esa versión. `pyproject.toml` declara Python 3.10 o superior, pero las otras versiones no están verificadas con el lock actual. Con Docker, la imagen usa Python 3.13.

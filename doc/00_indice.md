@@ -20,4 +20,4 @@ Esta carpeta reúne el material del proyecto con nombres numerados y secciones p
 
 ## Estado y alcance
 
-El conjunto elegido es IEEE-CIS/Vesta. Los archivos se mantienen localmente y no se versionan; antes de redistribuirlos o usarlos debe respetarse la aceptación de reglas de Kaggle. La configuración predeterminada usa datos sintéticos; el perfil y los resultados de la corrida real están en `reports/ieee_cis/`. Son resultados históricos del conjunto, no una garantía para pagos actuales. El sistema no autoriza ni rechaza pagos.
+El conjunto elegido es IEEE-CIS/Vesta. Los archivos se mantienen localmente y no se versionan; su uso debe respetar las reglas de Kaggle. La configuración predeterminada usa datos sintéticos; el [resumen de resultados reales](05_reportes/04_resultados_ieee_cis.md) queda versionado sin incluir los CSV. Son resultados históricos, no una garantía para pagos actuales. El sistema no autoriza ni rechaza pagos.
