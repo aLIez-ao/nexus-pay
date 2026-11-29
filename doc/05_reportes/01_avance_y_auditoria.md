@@ -1,39 +1,38 @@
-# Reporte de avance y auditoría
+# Revisión del proyecto y avance
 
-**Fecha:** 23 de noviembre de 2026
-**Alcance:** revisión del repositorio, requisitos académicos y preparación para Docker.
+**Fecha:** 28 de noviembre de 2026
+**Alcance:** código, configuración IEEE-CIS/Vesta, despliegue Docker, documentación y artefactos locales.
 
 ## Estado observado
 
-El repositorio ya contiene un flujo funcional de prototipo: generación/carga de datos, transformación de variables, regresión logística de referencia, MLP, calibración, selección de umbral, reportes, artefacto versionado y API FastAPI. Los resultados disponibles se generaron con datos sintéticos, por lo que sólo muestran que el flujo puede ejecutarse; no prueban desempeño sobre fraude real.
+El repositorio tiene dos flujos: una demostración sintética con regresión logística y MLP, y una configuración IEEE-CIS/Vesta que sirve árboles potenciados con historial de fraude retrasado. Los CSV están presentes sólo en el entorno local y no se versionan. Los artefactos y reportes ignorados registran una ejecución IEEE-CIS `0.4.0-ieee-cis` sobre 590,540 transacciones.
 
-## Cambios realizados en este avance
+## Resultado IEEE-CIS registrado
 
-- Se agregaron `Dockerfile`, `.dockerignore` y `compose.yaml`. Compose entrena el modelo sintético y luego inicia la API, conserva artefactos/reportes en el espacio del proyecto y verifica disponibilidad con `/health`.
-- Se reorganizó la documentación en carpetas numeradas: proyecto, requisitos, arquitectura, manuales y reportes. Se conservaron los dos documentos académicos fuente.
-- Se creó un manual Docker y un manual de usuario, además de una explicación archivo por archivo del código y del flujo de interacción.
-- Se preparó la matriz de requisitos con brechas frente a la rúbrica y a la plantilla IEEE.
-- Tras la elección de IEEE-CIS/Vesta, se añadió `configs/ieee_cis.yaml`, lectura selectiva de columnas, unión uno a uno por `TransactionID`, corte temporal que mantiene juntos los eventos con igual `TransactionDT`, contrato API/OpenAPI desde el manifiesto y el overlay `compose.ieee-cis.yaml`. Sólo `TransactionAmt` usa `log1p`; los CSV siguen pendientes de descarga manual.
-- Se creó el commit de código `1346daf` (`Add Docker Compose deployment`) sólo con `Dockerfile`, `.dockerignore` y `compose.yaml`. Los cambios de `doc/`, README y `.gitignore` se dejaron fuera del commit.
-- Se creó el commit de código `971fce5` (`Add IEEE-CIS dataset pipeline`) con el cargador, la configuración IEEE-CIS y el contrato dinámico de API. Se excluyeron documentación, README, `.gitignore` y la modificación preexistente de `configs/default.yaml`.
-- Durante este trabajo apareció una modificación de una línea en `configs/default.yaml`; no la hice ni la incluí en el commit, y la conservé intacta.
+La partición temporal reportada contiene 413,378 filas de entrenamiento, 88,581 de validación y 88,581 de prueba. El modelo servido es `HistGradientBoostingClassifier` con calibración de Platt e historial de 30 días. En prueba se reportan PR-AUC 0.657, ROC-AUC 0.935, precisión 0.862, recall 0.474 y tasa de alertas 1.91 %. El recall de prueba queda bajo el objetivo provisional de 0.50, por lo que ese objetivo no se alcanzó fuera de validación.
 
-## Verificación realizada
+Estos resultados son del conjunto histórico y una sola configuración/semilla. Los registros también documentan consultas previas a prueba durante versiones anteriores; la prueba no debe presentarse como una estimación totalmente independiente. El efecto del historial puede estar amplificado por las reglas de etiquetado de Vesta. En servicio, las transacciones sin feedback se cuentan como legítimas después de la demora configurada.
 
-- `docker compose config --quiet` y la configuración combinada IEEE-CIS: correctas; Compose resolvió servicios, comandos, dependencias, montajes, puerto y healthcheck.
-- `python -m compileall -q src/fraud_detection`: correcto. No se ejecutaron pruebas unitarias.
-- `git diff --cached --check`: correcto antes del commit `971fce5`.
-- Enlaces Markdown relativos del README y de `doc/`: comprobados y resueltos.
-- No fue posible construir o iniciar la imagen: el cliente Docker existe, pero el daemon no estaba activo (`dockerDesktopLinuxEngine` no disponible en esta sesión).
-- Los archivos Kaggle todavía no están en `data/raw/`; no se ejecutó entrenamiento real ni benchmark con IEEE-CIS. El Python del host tampoco tiene PyYAML, así que no pude ejecutar el cargador del YAML aquí.
-- La rúbrica PDF se revisó en sus dos páginas. El DOCX IEEE se inspeccionó por extracción de texto; la renderización visual no estuvo disponible porque el entorno no encontró `soffice.exe`.
+## Cambios de esta revisión
 
-## Hallazgos principales
+- Se quitó el registro conversacional y la ruta local de una máquina del reporte; quedó como resumen factual del avance inicial.
+- Se normalizó el registro histórico y se revisaron las propiedades y el texto extraíble de los tres Word/PDF.
+- Se documentaron los módulos `tree.py` e `history.py`, la autenticación opcional, `/feedback`, los controles de rango y el flujo Docker con reutilización de artefactos.
+- Se corrigió el caso de una solicitud con tiempo nulo cuando el modelo requiere historial; también se incluye la columna temporal en el control de rango.
+- Se encontraron tres borradores Word/PDF del artículo. La matriz ahora los marca como borradores que requieren revisión, no como entrega final.
 
-1. La selección de época, calibración y umbral se apoya en la misma partición de validación; conviene reservar datos para calibración/umbral o generar scores fuera de muestra.
-2. La validación de tipos, infinitos, unión y valores negativos en columnas `log1p` quedó implementada; falta contrastar distribuciones y nulos con los CSV reales.
-3. El entrenamiento comprueba ambas clases en cada partición; aún hay que confirmar que el corte temporal tenga suficientes fraudes por segmento.
-4. El análisis académico actual es parcial y depende de datos sintéticos; la comparación reportada no puede interpretarse como capacidad real antifraude.
-5. No hay artículo final con referencias/citas ni presentación final en los archivos inspeccionados.
+## Comprobaciones
 
-La evidencia y los criterios detallados están en la [matriz de cumplimiento](../02_requisitos/04_matriz_cumplimiento.md).
+- `python -m compileall -q src/fraud_detection`: correcto.
+- `docker compose config --quiet` y el overlay IEEE-CIS: correctos.
+- No se ejecutó la suite automatizada durante esta revisión.
+- No se construyó ni levantó la imagen Docker en este avance.
+- El contenido de `data/raw/`, `artifacts/` y `reports/` se inspeccionó localmente; esos archivos no forman parte de los commits.
+
+## Pendientes principales
+
+1. Resolver las referencias históricas de commits después de limpiar la historia local de rastros.
+2. Reproducir el entrenamiento IEEE-CIS y confirmar el artículo elegido contra los reportes vigentes.
+3. Acordar costos operativos y explicar por qué el recall de prueba quedó bajo el objetivo.
+4. Construir y validar Docker con una predicción, un cuerpo inválido y el flujo `/feedback`.
+5. Revisar el artículo final visualmente, validar referencias y registrar versión/hash de los CSV.

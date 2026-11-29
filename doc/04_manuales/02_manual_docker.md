@@ -60,19 +60,34 @@ $body = @{
 Invoke-RestMethod http://127.0.0.1:8000/predict -Method Post -ContentType 'application/json' -Body $body
 ```
 
+## Confirmar un fraude
+
+El modelo IEEE-CIS guarda cada transacción evaluada y aprende de los fraudes confirmados de cada cliente (cuentan 30 días
+después). Para confirmar uno, usa el `transaction_id` que devolvió `/predict`:
+
+```powershell
+$fb = @{ transaction_id = '2987000'; is_fraud = $true } | ConvertTo-Json
+Invoke-RestMethod http://127.0.0.1:8000/feedback -Method Post -ContentType 'application/json' -Body $fb
+```
+
+La base de historial vive en el volumen `history` de Docker. `docker compose down` la conserva; `docker compose down -v`
+la borra y la API vuelve a iniciarla con la copia del artefacto.
+
 ## Entrenar de nuevo
 
 Después de cambiar configuración o código del modelo:
 
 ```powershell
-docker compose run --rm model-trainer
+docker compose run --rm model-trainer nexus-train --config /app/configs/default.yaml
 docker compose restart api
 ```
+
+`docker compose up` no vuelve a entrenar si ya hay un artefacto utilizable de la misma `model_version`; por eso el comando anterior indica el entrenamiento explícitamente.
 
 Con IEEE-CIS/Vesta, conserva el archivo overlay para que el entrenamiento y la API usen el mismo artefacto:
 
 ```powershell
-docker compose -f compose.yaml -f compose.ieee-cis.yaml run --rm model-trainer
+docker compose -f compose.yaml -f compose.ieee-cis.yaml run --rm model-trainer nexus-train --config /app/configs/ieee_cis.yaml
 docker compose -f compose.yaml -f compose.ieee-cis.yaml restart api
 ```
 
@@ -80,7 +95,7 @@ La API lee el artefacto al iniciar; por eso hay que reiniciarla para cargar el a
 
 ```powershell
 docker compose build
-docker compose run --rm model-trainer
+docker compose run --rm model-trainer nexus-train --config /app/configs/default.yaml
 docker compose restart api
 ```
 
@@ -96,7 +111,7 @@ Los montajes guardan el modelo y los reportes en el directorio del proyecto. `do
 
 ## Publicar en una red
 
-La configuración limita el puerto a loopback. Para exponerlo en una red controlada, configurar `NEXUSPAY_BIND_ADDRESS=0.0.0.0` en un archivo `.env` local y recrear el servicio. No exponer esta API directamente a Internet: el prototipo no implementa autenticación, TLS, límites de tasa ni controles de producción.
+La configuración limita el puerto a loopback. Para exponerlo en una red controlada, configurar `NEXUSPAY_BIND_ADDRESS=0.0.0.0` en un archivo `.env` local y recrear el servicio. No exponer esta API directamente a Internet: el prototipo sólo ofrece una llave opcional (`NEXUSPAY_API_KEY`) y no implementa TLS, límites de tasa ni controles de producción.
 
 ## Diagnóstico
 

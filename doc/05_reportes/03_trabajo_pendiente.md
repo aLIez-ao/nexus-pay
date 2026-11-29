@@ -1,42 +1,42 @@
-# Trabajo pendiente y ruta de desarrollo
+# Trabajo pendiente
 
-Este plan prioriza las brechas encontradas en la auditoría. Las tareas no implican que el prototipo esté listo para producción.
+El proyecto ya contiene configuración, datos locales, modelo, API y borradores académicos. Las tareas siguientes cierran reproducibilidad y entrega; los resultados no validan una integración bancaria.
 
-## Prioridad 1: validar el despliegue Docker
+## Prioridad 1: reproducir y cerrar evaluación
 
-- Iniciar Docker Desktop o Docker Engine.
-- Ejecutar `docker compose up --build -d` y confirmar que el entrenamiento termina y la API queda saludable.
-- Enviar una predicción válida y otra inválida, revisar los logs y confirmar que artefactos y reportes persisten en el host.
-- Registrar tamaño de imagen, tiempo de construcción y latencia de API dentro del contenedor.
+- Registrar licencia aceptada, versión y hash de `train_transaction.csv` y `train_identity.csv`; mantener los archivos fuera de Git.
+- Repetir la preparación y el entrenamiento de IEEE-CIS con la configuración seleccionada y guardar la salida de forma identificable.
+- Conciliar métricas del artefacto vigente con el Word/PDF que se elija. No usar las versiones antiguas de métricas como resultado final.
+- Explicar que el recall de prueba registrado (0.474) quedó por debajo del objetivo provisional (0.50), revisar el umbral y documentar costos y volumen de revisión con el equipo.
+- Cuantificar el efecto de feedback tardío y de transacciones sin etiqueta, que actualmente se tratan como legítimas después de la demora.
+- Reportar variabilidad entre semillas o intervalos que contemplen agrupación por cliente, además de las limitaciones por haber inspeccionado la prueba en iteraciones previas.
 
-## Prioridad 2: cerrar el método de evaluación
+## Prioridad 2: validar despliegue
 
-- Descargar `train_transaction.csv` y `train_identity.csv` de IEEE-CIS/Vesta después de aceptar las reglas Kaggle; registrar versión/hash y limitaciones.
-- Determinar si la partición debe ser temporal, por usuario/tarjeta o estratificada; evitar que eventos relacionados crucen los cortes.
-- Validar tipos, rangos, infinitos, nulos y valores para `log1p`; asegurar suficientes fraudes y no fraudes en cada partición.
-- Separar selección de época, calibración y elección del umbral o usar predicciones temporales fuera de muestra.
-- Acordar costo de falsos negativos/falsos positivos, recall objetivo y carga tolerable de revisión.
-- Reentrenar, evaluar una única vez en test y actualizar la model card con conjunto, versión, configuración, intervalo/variabilidad si aplica y limitaciones.
+- Construir y levantar Docker en el entorno destino; confirmar que el entrenador reutiliza o crea el artefacto correcto y que la API queda saludable.
+- Verificar `/predict` con datos válidos, campos temporales ausentes, valores extremos y cuerpos inválidos.
+- Probar `/feedback` con llave ausente/incorrecta/correcta, ID desconocido y confirmación válida; revisar persistencia de SQLite tras reiniciar.
+- Medir latencia, consumo de memoria y permisos de los volúmenes en la máquina destino.
 
-## Prioridad 3: producir entregables académicos
+## Prioridad 3: cerrar artículo y exposición
 
-- Redactar el artículo en Word usando la plantilla IEEE: resumen de máximo 150 palabras, palabras clave, introducción, método, resultados, análisis, conclusiones y referencias.
-- Incorporar citas en texto, bibliografía verificable y pies de figuras/tablas. Resolver con el docente la diferencia entre el estilo numerado IEEE de la plantilla y la guía APA enlazada por la rúbrica.
-- Revisar ortografía, coherencia, tablas/figuras y exportar PDF con fuentes incrustadas.
-- Preparar presentación de 10 minutos más 5 minutos de preguntas, con una demo o video de respaldo. Ensayar sin leer y asignar transiciones entre expositores.
+- Elegir entre los tres borradores en `../06_articulo/` y verificar que métodos, cifras, umbrales y figuras correspondan a la ejecución final.
+- Renderizar el Word a PDF, revisar visualmente dos columnas, resumen, palabras clave, tablas, figuras, pies y referencias.
+- Verificar fuentes primarias y DOI cuando existan; confirmar con el docente el estilo IEEE/APA requerido.
+- Preparar una exposición de 10 minutos y reservar cinco minutos para preguntas; ensayar con la demo como respaldo.
 
-## Prioridad 4: calidad operativa
+## Prioridad 4: operación responsable
 
-- Probar Docker en Windows y Linux, además de un flujo de arranque sin artefacto previo.
-- Añadir validación semántica de configuración y escritura atómica/versionada del artefacto.
-- Medir carga y latencia en la máquina destino. El benchmark ASGI no mide el tiempo de red ni la latencia bajo concurrencia.
-- Para cualquier integración real: diseñar autenticación, TLS, límites, logs protegidos, monitoreo de deriva, control de versiones y proceso de revisión humana.
+- Acordar autenticación obligatoria, TLS, límites de tasa y manejo de llaves antes de exponer la API fuera de loopback.
+- Definir retención, control de acceso y auditoría del historial de transacciones y feedback.
+- Añadir monitoreo de deriva, revisión humana, rollback del artefacto y proceso de reentrenamiento antes de cualquier uso operativo.
 
-## Registro de commits de código
+## Criterios de cierre
 
-| Commit | Alcance | Documentación |
-|---|---|---|
-| `1346daf` | Dockerfile, Compose y exclusiones del contexto de imagen | `doc/` y README quedaron fuera del commit. |
-| `971fce5` | Cargador IEEE-CIS/Vesta, configuración, contrato dinámico API y overlay Compose | Código/configuración solamente; `doc/`, README y `.gitignore` quedaron fuera. |
+- Artículo y métricas coinciden con la configuración/artefacto entregados.
+- Docker funciona desde un arranque limpio y los endpoints se validan en el entorno final.
+- Documentación indica datos, versión, limitaciones, costos, umbral y responsable del feedback.
 
-Los cambios de documentación de este avance permanecen en el árbol de trabajo sin commit, igual que el cambio preexistente en `.gitignore`.
+## Registro de avances
+
+Cada avance de código, despliegue, documentación y limpieza del registro quedó en un commit local independiente. La lista vigente se consulta con `git log --oneline`.
