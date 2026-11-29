@@ -11,13 +11,21 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml README.md requirements.lock ./
+# Dependencies first: editing the code does not reinstall them. CPU-only PyTorch avoids several GB of CUDA.
+COPY requirements.lock ./
+RUN python -m pip install "$(grep '^torch==' requirements.lock)" --index-url https://download.pytorch.org/whl/cpu \
+    && grep -v '^pytest==' requirements.lock > /tmp/requirements.txt \
+    && python -m pip install -r /tmp/requirements.txt
+
+COPY pyproject.toml README.md ./
 COPY src ./src
 COPY configs ./configs
+RUN python -m pip install --no-deps . \
+    && useradd --create-home --uid 1000 nexus \
+    && mkdir -p artifacts reports data history \
+    && chown nexus artifacts reports history
 
-RUN python -m pip install --upgrade pip \
-    && python -m pip install -r requirements.lock \
-    && python -m pip install --no-deps .
+USER nexus
 
 ENV NEXUSPAY_ARTIFACT_DIR=/app/artifacts/latest
 EXPOSE 8000

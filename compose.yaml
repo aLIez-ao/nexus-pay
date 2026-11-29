@@ -2,7 +2,9 @@ services:
   model-trainer:
     image: nexus-pay:local
     build: .
-    command: ["nexus-train", "--config", "/app/configs/default.yaml"]
+    # Trabajo por lotes que escribe en carpetas del host; la API corre sin privilegios.
+    user: "0:0"
+    command: ["nexus-train", "--config", "/app/configs/default.yaml", "--skip-if-exists"]
     environment:
       OMP_NUM_THREADS: "2"
       MKL_NUM_THREADS: "2"
@@ -15,16 +17,18 @@ services:
 
   api:
     image: nexus-pay:local
-    build: .
-    command: ["uvicorn", "fraud_detection.api:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["uvicorn", "fraud_detection.api:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
     environment:
       NEXUSPAY_ARTIFACT_DIR: /app/artifacts/latest
+      NEXUSPAY_API_KEY: ${NEXUSPAY_API_KEY:-}
+      NEXUSPAY_HISTORY_DIR: /app/history      # base de trabajo del historial (sólo modelos que lo usan)
       OMP_NUM_THREADS: "2"
       MKL_NUM_THREADS: "2"
     ports:
       - "${NEXUSPAY_BIND_ADDRESS:-127.0.0.1}:8000:8000"
     volumes:
       - ./artifacts:/app/artifacts:ro
+      - history:/app/history
     depends_on:
       model-trainer:
         condition: service_completed_successfully
@@ -39,3 +43,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+volumes:
+  history:

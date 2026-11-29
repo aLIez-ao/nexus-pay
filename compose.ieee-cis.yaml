@@ -1,6 +1,6 @@
 services:
   model-trainer:
-    command: ["nexus-train", "--config", "/app/configs/ieee_cis.yaml"]
+    command: ["nexus-train", "--config", "/app/configs/ieee_cis.yaml", "--skip-if-exists"]
 
   api:
     environment:
